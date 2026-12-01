@@ -144,7 +144,42 @@ function dueIn(r,m){
   var diff=monthIndex(m)-monthIndex(r.firstMonth);
   return diff>=0&&diff%r.everyMonths===0;
 }
-function owed(b){return b.opening-sum(D.tx.filter(function(t){return t.balanceId===b.id}))}
+// A balance whose note reads like "12% a year, EMI 5000" is an interest-bearing loan.
+function loanTerms(b){
+  var m=/([\d.]+)% a year, EMI ([\d,]+)/.exec(b.note||'');
+  return m?{rate:Number(m[1])/1200,emi:Number(m[2].replace(/,/g,''))}:null;
+}
+function owed(b){
+  var paid=D.tx.filter(function(t){return t.balanceId===b.id}), l=loanTerms(b);
+  if(!l)return b.opening-sum(paid);
+  // A bill payment covers the month's interest first. Anything else is extra principal.
+  var bal=b.opening, interestPaid={};
+  paid.slice().sort(function(x,y){return x.date.localeCompare(y.date)}).forEach(function(t){
+    var m=t.date.slice(0,7), interest=0;
+    if(t.recurringId&&!interestPaid[m]){interest=Math.round(bal*l.rate);interestPaid[m]=true}
+    bal=Math.max(0,bal-(t.amount-interest));
+  });
+  return bal;
+}
+// Month-by-month projection from today's balance, with an optional extra payment each month.
+function project(bal,l,extra){
+  var n=0, interest=0;
+  while(bal>0.5&&n<600){
+    var i=Math.round(bal*l.rate), pay=l.emi+extra;
+    if(pay<=i)return null;
+    // A small remainder is folded into the last instalment, as lenders do.
+    if(bal+i-pay<l.emi*0.5)pay=bal+i;
+    bal=bal+i-pay;interest+=i;n++;
+  }
+  return {months:n,interest:interest};
+}
+function loans(){return D.balances.filter(function(b){return loanTerms(b)&&owed(b)>0.5})}
+// The month of the next instalment: this month until its EMI is logged.
+function nextEmiMonth(b){
+  var now=today()<D.startDate?D.startDate.slice(0,7):today().slice(0,7);
+  var done=D.tx.some(function(t){return t.balanceId===b.id&&t.recurringId&&t.date.slice(0,7)===now});
+  return monthIndex(now)+(done?1:0);
+}
 function saved(g){
   return sum(D.tx.filter(function(t){return t.goalId===g.id&&t.type==='Saving'}))
        - sum(D.tx.filter(function(t){return t.goalId===g.id&&t.type==='Expense'}));
@@ -298,7 +333,7 @@ function reports(){
     span.map(function(x){var tip=label(x.m)+': '+money(x.inc)+' income, '+money(x.out)+' spent and saved';return '<button data-tip="'+esc(tip)+'" title="'+esc(tip)+'" aria-label="'+esc(tip)+'"><i style="height:'+pct(x.inc,top)+'%;background:#4a5bd0"></i><i style="height:'+pct(x.out,top)+'%;background:#c77700"></i></button>'}).join('')+
     '</div><div class="months-axis">'+span.map(function(x){return '<span>'+label(x.m).slice(0,3)+'</span>'}).join('')+'</div><table><tr><th>Month</th><th>Income</th><th>Out</th><th>Left</th></tr>'+
     span.map(function(x){return '<tr><td>'+label(x.m)+'</td><td>'+money(x.inc)+'</td><td>'+money(x.out)+'</td><td'+(x.inc<x.out?' class="bad"':'')+'>'+money(x.inc-x.out)+'</td></tr>'}).join('')+'</table></div>'+
-    '<h2>Left over since '+label(D.startDate.slice(0,7))+'<small>'+money(carried)+'</small></h2>';
+    '<h2>Left over since '+label(D.startDate.slice(0,7))+'<small>'+money(carried)+'</small></h2>'+history();
 }
 
 /* ---------- Plan ---------- */
@@ -314,9 +349,53 @@ function forecast(){
   }
   return '<h2>Next 6 months</h2><div class="sheet item"><p class="mute" style="margin-top:0">Assumes the '+money(income)+' salary logged in '+label(last)+'. Other spending and savings are not taken off.</p><table><tr><th>Month</th><th>Bills</th><th>Remaining</th></tr>'+rows+'</table></div>';
 }
+var extraPay=0;
+function loanResults(){
+  return loans().map(function(b){
+    var l=loanTerms(b), bal=owed(b), base=project(bal,l,0), first=nextEmiMonth(b);
+    if(!base)return '<div class="sheet item">'+esc(b.name)+': the EMI does not cover the interest. Check the figures.</div>';
+    var h='<div class="sheet"><div class="item"><div class="row"><div class="grow"><div class="name">'+esc(b.name)+'</div><div class="mute">'+(l.rate*1200).toFixed(2).replace(/\.00$/,'')+'% a year, EMI '+money(l.emi)+'</div></div><div class="money">'+money(bal)+'</div></div>'+bar(pct(b.opening-bal,b.opening))+'</div>'+
+      '<div class="item"><table><tr><td>Last instalment</td><td>'+label(monthName(first+base.months-1))+'</td></tr><tr><td>Instalments left</td><td>'+base.months+'</td></tr><tr><td>Interest still to pay</td><td>'+money(base.interest)+'</td></tr><tr><td>Interest next month</td><td>'+money(Math.round(bal*l.rate))+'</td></tr></table></div>';
+    if(extraPay>0){var p=project(bal,l,extraPay);h+='<div class="item">With '+money(extraPay)+' extra a month on this loan: ends <b>'+label(monthName(first+p.months-1))+'</b>, '+(base.months-p.months)+' months sooner, saving <b>'+money(base.interest-p.interest)+'</b> interest.</div>'}
+    return h+'</div>';
+  }).join('');
+}
+function loanScreen(){
+  var list=loans();
+  if(!list.length)return '<h2>Loans</h2><p class="mute">No interest-bearing loans. Add a balance with a note such as "12% a year, EMI 5000".</p>';
+  var total=list.reduce(function(a,b){return a+owed(b)},0);
+  var interest=list.reduce(function(a,b){var p=project(owed(b),loanTerms(b),0);return a+(p?p.interest:0)},0);
+  return '<h2>Loans<small>'+money(total)+' owed</small></h2><p class="mute">'+money(interest)+' interest still to pay if you stick to the EMIs.</p>'+
+    '<label>Try an extra payment each month (₹)<input id="extra" type="number" min="0" step="500" inputmode="numeric" value="'+(extraPay||'')+'"></label><div id="loanresults">'+loanResults()+'</div>'+
+    '<p class="mute">Estimates. Ask the lender about part-payment charges, and check balances against its statement.</p>';
+}
+
+/* ---------- past spending from bank statements ---------- */
+var histSpan='recent';
+var HIST_FOR={'Groceries':'Groceries','Dining/Delivery':'Food and dining','Bike Fuel & Maintenance':'Fuel and vehicle','Telecom/Recharge':'Phone and internet'};
+function histMonths(){
+  var all=[];(D.history||[]).forEach(function(r){if(all.indexOf(r.month)<0)all.push(r.month)});
+  all.sort();return histSpan==='recent'?all.slice(-4):all;
+}
+function histAverages(flow){
+  var months=histMonths(), out={};
+  (D.history||[]).forEach(function(r){if(r.flow===flow&&months.indexOf(r.month)>=0)out[r.category]=(out[r.category]||0)+r.amount});
+  Object.keys(out).forEach(function(k){out[k]=Math.round(out[k]/months.length)});
+  return out;
+}
+function history(){
+  if(!D.history||!D.history.length)return '';
+  var months=histMonths(), out=histAverages('Out'), named={};
+  Object.keys(out).forEach(function(k){named[k==='Wife'?'Transfers to Romi':k]=out[k]});
+  var total=Object.keys(out).reduce(function(a,k){return a+out[k]},0), salary=histAverages('In').Salary||0;
+  return '<h2>Bank history<small>'+label(months[0])+' to '+label(months[months.length-1])+'</small></h2>'+
+    '<div class="chips"><button data-span="recent" class="'+(histSpan==='recent'?'on':'')+'">Last 4 months</button><button data-span="all" class="'+(histSpan==='all'?'on':'')+'">All of 2026</button></div>'+
+    '<p class="mute">Monthly average from your ICICI account: '+money(salary)+' salary, '+money(total)+' going out.</p>'+ranked(named,'No history.');
+}
+
 function plan(){
   var m=month();
-  var h='<div class="chips">'+['Bills','Budgets','Balances','Goals'].map(function(s){return '<button data-section="'+s+'" class="'+(s===section?'on':'')+'">'+s+'</button>'}).join('')+'</div>';
+  var h='<div class="chips">'+['Bills','Budgets','Loans','Balances','Goals'].map(function(s){return '<button data-section="'+s+'" class="'+(s===section?'on':'')+'">'+s+'</button>'}).join('')+'</div>';
   if(section==='Bills'){
     h+=forecast()+'<h2>Recurring bills</h2>'+sheet(D.recurring.map(function(r){
       var every=r.everyMonths>1?'every '+r.everyMonths+' months':'monthly';
@@ -329,12 +408,17 @@ function plan(){
       var used=spentOn(m,b.name), left=b.target-used;
       return card('budget',b,b.name,money(used)+' of '+money(b.target)+', '+(left<0?money(-left)+' over':money(left)+' left'),bar(pct(used,b.target),left<0?'over':used>=0.8*b.target?'warn':''));
     }),'Set a monthly limit for a category, such as dining or fuel, to see how much is left.')+'<button data-new="budget">Add budget</button>';
+    if(D.history&&D.history.length){
+      var avg=histAverages('Out');
+      h+='<h2>Usual spend<small>from bank history</small></h2><div class="sheet item"><table>'+Object.keys(HIST_FOR).map(function(c){return '<tr><td>'+esc(c)+'</td><td>'+money(avg[HIST_FOR[c]]||0)+' a month</td></tr>'}).join('')+'</table><p class="mute">Your account only, so cash and Romi’s spending are not included.</p></div>';
+    }
   }
+  if(section==='Loans')h+=loanScreen();
   if(section==='Balances'){
     var total=D.balances.reduce(function(a,b){return a+owed(b)},0);
     h+='<h2>Owed<small>'+money(total)+'</small></h2>'+sheet(D.balances.map(function(b){
-      var left=owed(b), monthly=sum(D.recurring.filter(function(r){return r.balanceId===b.id&&r.active==='Yes'&&r.everyMonths<=1}));
-      var when=left<=0?'. Cleared':monthly?'. About '+Math.ceil(left/monthly)+' months at '+money(monthly):'';
+      var left=owed(b), l=loanTerms(b), proj=l&&left>0?project(left,l,0):null, monthly=sum(D.recurring.filter(function(r){return r.balanceId===b.id&&r.active==='Yes'&&r.everyMonths<=1}));
+      var when=left<=0?'. Cleared':proj?'. '+proj.months+' instalments left':monthly?'. About '+Math.ceil(left/monthly)+' months at '+money(monthly):'';
       return card('balances',b,b.name,money(left)+' left of '+money(b.opening)+(b.owner&&b.owner!=='Not set'?', '+b.owner:'')+when+(b.note?'. '+b.note:''),bar(pct(b.opening-left,b.opening)),left>0?'<button data-debt="'+esc(b.id)+'">Pay</button>':'');
     }),'No balances yet.')+'<button data-new="balances">Add balance</button>';
   }
@@ -390,6 +474,7 @@ document.addEventListener('click',function(e){
   if(d.tab){form=null;go(d.tab)}
   else if(d.step){var s=$('month');s.selectedIndex=Math.max(0,Math.min(s.options.length-1,s.selectedIndex+Number(d.step)));render()}
   else if(d.section){section=d.section;render()}
+  else if(d.span){histSpan=d.span;var y=scrollY;render();scrollTo(0,y)}
   else if(d.cancel){form=null;render()}
   else if(d.again){saveEntry(true)}
   else if(d.tip){say(d.tip)}
@@ -414,6 +499,7 @@ document.addEventListener('click',function(e){
     document.body.appendChild(a);a.click();a.remove();
   }
 });
+document.addEventListener('input',function(e){if(e.target.id==='extra'){extraPay=Math.max(0,Number(e.target.value)||0);$('loanresults').innerHTML=loanResults()}});
 document.addEventListener('input',function(e){if(e.target.id==='q'){find.q=e.target.value;$('results').innerHTML=results()}});
 document.addEventListener('change',function(e){
   var id=e.target.id;
