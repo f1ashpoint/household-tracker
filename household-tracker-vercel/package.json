@@ -1,0 +1,5 @@
+{
+  "name": "household-tracker",
+  "private": true,
+  "engines": { "node": ">=20" }
+}
