@@ -5,33 +5,61 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Household Tracker</title>
+<meta name="theme-color" content="#1c2660">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..100,400..700&display=swap">
 <style>
-  :root{--bg:#f5f6f4;--card:#fff;--ink:#17211c;--mute:#66736c;--line:#e1e5e2;--accent:#17694a;--bad:#b3392f}
+  :root{color-scheme:light;--bg:#edf1f7;--paper:#fff;--ink:#1c2660;--mute:#5d6689;--line:#dde3ee;--marigold:#f4a915;--leaf:#2bb48c;--rose:#c1344a;--sky:#8e9be8}
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,sans-serif}
-  main{max-width:560px;margin:0 auto;padding:16px 16px 90px}
-  header{display:flex;justify-content:space-between;align-items:center;gap:8px}
-  h1{font-size:19px;margin:0} h2{font-size:14px;margin:20px 0 8px;color:var(--mute)}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}
-  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.grid .card{margin:0}
-  .big{font-size:21px;font-weight:700}.mute{color:var(--mute);font-size:13px}.bad{color:var(--bad)}
-  .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
-  button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:7px 12px;cursor:pointer}
-  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-  button:disabled{opacity:.5}
-  label{display:block;font-size:13px;color:var(--mute);margin-bottom:10px}
-  input,select{display:block;width:100%;font:16px system-ui,sans-serif;padding:9px;margin-top:3px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
-  header select{width:auto;margin:0}
-  nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex}
-  nav button{flex:1;border:0;border-radius:0;padding:15px 0;color:var(--mute)} nav button.on{color:var(--accent);font-weight:700}
-  .bar{height:6px;background:var(--line);border-radius:4px;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
-  #msg{position:fixed;left:16px;right:16px;bottom:66px;max-width:528px;margin:auto;padding:10px;border-radius:8px;background:var(--ink);color:#fff;display:none}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Anek Latin",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+  main{max-width:560px;margin:0 auto;padding:0 14px 100px}
+  header{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--ink);color:#fff;margin:0 -14px;padding:16px 18px 10px}
+  h1{font-size:18px;font-weight:600;margin:0}
+  header select{width:auto;margin:0;background:#ffffff1a;color:#fff;border-color:#ffffff40;border-radius:99px;padding:6px 12px}
+  header option{color:var(--ink)}
+  h2{font-size:18px;font-weight:600;margin:24px 4px 10px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  h2 small{font-size:14px;font-weight:400;color:var(--mute)}
+  .hero{background:var(--ink);color:#fff;margin:0 -14px;padding:10px 18px 20px;border-radius:0 0 26px 26px}
+  .hero p{margin:0;color:#c5cbee}
+  .amount{display:block;font-size:clamp(44px,14vw,64px);font-weight:700;font-stretch:80%;line-height:1.05;margin:2px 0 14px;overflow-wrap:anywhere}
+  .amount.bad{color:#ff9aaa}
+  .split{display:flex;gap:2px;height:14px;border-radius:99px;overflow:hidden;background:#ffffff24}
+  .split i{display:block;height:100%}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;margin:14px 0 0}
+  .grid div{display:flex;justify-content:space-between;gap:6px;align-items:center;font-size:14px;color:#c5cbee}
+  .grid b{color:#fff;font-weight:600}
+  .grid span{white-space:nowrap}.grid span[style]:before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;background:var(--dot,transparent)}
+  @media(max-width:359px){.grid{grid-template-columns:1fr}.grid div:empty{display:none}}
+  .sheet{background:var(--paper);border-radius:18px;overflow:hidden;margin-bottom:12px}
+  .item{padding:12px 14px;border-top:1px solid var(--line)}.item:first-child{border-top:0}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .grow{flex:1;min-width:0;overflow-wrap:anywhere}
+  .name{font-weight:500}.mute{color:var(--mute);font-size:14px}.bad{color:var(--rose)}
+  .money{font-weight:600;font-size:17px;white-space:nowrap}.in{color:#137456}
+  .day{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#fdf0d2;color:#7a5200;font-weight:700;font-size:17px}
+  .done .day{background:#dcf3ec;color:#137456}.done .name{color:var(--mute)}
+  button{font:inherit;font-weight:500;border:0;background:#e7ebf7;color:var(--ink);border-radius:99px;padding:8px 15px;min-height:38px;cursor:pointer}
+  button.primary{background:var(--ink);color:#fff}
+  button.link{background:none;color:var(--mute);font-size:14px;padding:0 0 0 4px;min-height:28px;text-decoration:underline}
+  .paid{color:#137456;font-weight:600;font-size:14px;min-width:60px;text-align:center}
+  :focus-visible{outline:3px solid var(--marigold);outline-offset:2px}
+  form.sheet{padding:16px}
+  label{display:block;font-size:14px;color:var(--mute);margin-bottom:12px}
+  input,select{display:block;width:100%;font:500 16px "Anek Latin",system-ui,sans-serif;color:var(--ink);padding:11px;margin-top:4px;border:1px solid var(--line);border-radius:12px;background:#fff;min-height:46px}
+  input[name=amount]{font-size:30px;font-weight:700}
+  form .primary{width:100%}form .row .primary{width:auto}
+  nav{position:fixed;bottom:0;left:0;right:0;background:var(--paper);border-top:1px solid var(--line);display:flex;justify-content:center;gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+  nav:empty{display:none}
+  nav button{flex:1;max-width:130px;background:none;color:var(--mute);padding:9px 0}
+  nav button.on{background:var(--ink);color:#fff}
+  .bar{height:8px;background:var(--line);border-radius:99px;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--leaf)}
+  .wait{padding:24px 4px}
+  #msg{position:fixed;left:16px;right:16px;bottom:78px;max-width:528px;margin:auto;padding:12px 16px;border-radius:14px;background:#10173f;color:#fff;display:none}
 </style>
 </head>
 <body>
 <main>
   <header><h1>Household Tracker</h1><select id="month" aria-label="Month"></select></header>
-  <div id="view"><p class="mute">Loading…</p></div>
+  <div id="view"><p class="wait mute">Loading your sheet…</p></div>
 </main>
 <div id="msg" role="status"></div>
 <nav id="nav"></nav>
@@ -110,16 +138,26 @@ function home(){
     rest[r.id]=Math.max(0,r.amount-paid[r.id]);
   });
   var pending=due.reduce(function(a,r){return a+rest[r.id]},0);
-  var left=inc-spent-save;
-  function stat(name,v,cls){return '<div class="card"><div class="mute">'+name+'</div><div class="big '+(cls||'')+'">'+money(v)+'</div></div>'}
-  var h='<div class="grid">'+stat('Income',inc)+stat('Spent',spent)+stat('Saved to goals',save)+stat('Left now',left,left<0?'bad':'')+stat('Bills pending',pending)+stat('Left after bills',left-pending,left-pending<0?'bad':'')+'</div>';
-  h+='<h2>Bills for '+label(m)+'</h2>'+due.map(function(r){
-    return '<div class="card row"><div><div>'+esc(r.name)+'</div><div class="mute">'+money(r.amount)+(r.dueDay?' · due day '+r.dueDay:'')+(paid[r.id]?' · paid '+money(paid[r.id]):'')+'</div></div>'+
-      (!rest[r.id]?'<span class="mute">✓ Paid</span>':'<button data-pay="'+esc(r.id)+'" data-amount="'+rest[r.id]+'">Pay</button>')+'</div>';
-  }).join('');
-  h+='<h2>Entries</h2>'+(tx.length?tx.slice().sort(function(a,b){return b.date.localeCompare(a.date)}).map(function(t){
-    return '<div class="card row"><div><div>'+esc(t.category)+' · '+money(t.amount)+'</div><div class="mute">'+esc([t.date,t.type,t.paidBy,t.note].filter(Boolean).join(' · '))+'</div></div><button data-del="'+esc(t.id)+'">Delete</button></div>';
-  }).join(''):'<p class="mute">Nothing logged yet.</p>');
+  var left=inc-spent-save, free=left-pending;
+  var whole=Math.max(inc,spent+save+pending)||1;
+  var parts=[[spent,'var(--sky)'],[save,'var(--leaf)'],[pending,'var(--marigold)']];
+  function key(name,v,dot){return '<div><span'+(dot?' style="--dot:'+dot+'"':'')+'>'+name+'</span><b>'+money(v)+'</b></div>'}
+  var h='<section class="hero"><p>'+(!inc?'No income logged for '+label(m)+' yet':free<0?'Short after bills':'Free after bills')+'</p>'+
+    '<strong class="amount'+(inc&&free<0?' bad':'')+'">'+money(inc?Math.abs(free):pending)+'</strong>'+
+    (inc?'':'<p style="margin:-10px 0 14px">is still to pay. Add your salary to see what is left.</p>')+
+    '<div class="split" aria-hidden="true">'+parts.map(function(p){return p[0]?'<i style="width:'+(100*p[0]/whole)+'%;background:'+p[1]+'"></i>':''}).join('')+'</div>'+
+    '<div class="grid">'+key('Income',inc)+key('Spent',spent,'var(--sky)')+key('Left now',left)+key('Saved',save,'var(--leaf)')+'<div></div>'+key('To pay',pending,'var(--marigold)')+'</div></section>';
+  var open=due.filter(function(r){return rest[r.id]}).length;
+  h+='<h2>Bills<small>'+(due.length?(open?open+' of '+due.length+' to pay':'All paid'):'')+'</small></h2>'+(due.length?'<div class="sheet">'+due.map(function(r){
+    var part=paid[r.id]&&rest[r.id];
+    return '<div class="item row'+(rest[r.id]?'':' done')+'"><div class="day" title="Due day">'+(r.dueDay||'–')+'</div><div class="grow"><div class="name">'+esc(r.name)+'</div><div class="mute">'+(part?money(rest[r.id])+' left of '+money(r.amount):money(r.amount))+'</div></div>'+
+      (!rest[r.id]?'<span class="paid">Paid</span>':'<button data-pay="'+esc(r.id)+'" data-amount="'+rest[r.id]+'">Pay</button>')+'</div>';
+  }).join('')+'</div>':'<p class="mute">No bills due this month.</p>');
+  h+='<h2>Entries</h2>'+(tx.length?'<div class="sheet">'+tx.slice().sort(function(a,b){return b.date.localeCompare(a.date)}).map(function(t){
+    var day=new Date(t.date+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+    var who=t.paidBy?(t.paidBy==='Shared'?'shared':'paid by '+(t.paidBy==='Me'?'me':t.paidBy)):'';
+    return '<div class="item row"><div class="grow"><div class="name">'+esc(t.category)+'</div><div class="mute">'+esc([day,who,t.note].filter(Boolean).join(', '))+'</div></div><div style="text-align:right"><div class="money'+(t.type==='Income'?' in':'')+'">'+(t.type==='Income'?'+':'')+money(t.amount)+'</div><button class="link" data-del="'+esc(t.id)+'">Delete</button></div></div>';
+  }).join('')+'</div>':'<p class="mute">Nothing logged this month. Tap Add to record income or an expense.</p>');
   return h;
 }
 
@@ -134,13 +172,13 @@ function names(list,none){return [['',none]].concat(list.map(function(x){return 
 
 function entryForm(){
   var f=form||(form={id:uid(),type:'Expense',date:today()<D.startDate?D.startDate:today(),category:'Groceries',amount:'',paidBy:'Me',note:'',recurringId:'',balanceId:'',goalId:''});
-  var h='<h2>'+(f.recurringId?'Pay bill':'Add entry')+'</h2><form id="entry" class="card">'+
+  var h='<h2>'+(f.recurringId?'Pay bill':'Add entry')+'</h2><form id="entry" class="sheet">'+
     select('Type','type',['Expense','Income','Saving'],f.type)+
     field('Amount (₹)','amount',f.amount,'number','min="0.01" step="0.01" inputmode="decimal" required')+
     field('Date','date',f.date,'date','min="'+D.startDate+'" required');
   if(f.type!=='Saving')h+=select(f.type==='Income'?'Source':'Category','category',CATS[f.type],f.category);
   if(f.type!=='Income')h+=select('Paid by','paidBy',['Me','Romi','Shared'],f.paidBy);
-  if(f.type==='Expense')h+=select('Reduces a balance?','balanceId',names(D.balances,'No'),f.balanceId)+select('Paid from savings?','goalId',names(D.goals,'No, from this month'),f.goalId);
+  if(f.type==='Expense')h+=select('Pays off a balance','balanceId',names(D.balances,'No'),f.balanceId)+select('Take from a savings goal','goalId',names(D.goals,'No, use this month’s money'),f.goalId);
   if(f.type==='Saving')h+=select('Goal','goalId',D.goals.map(function(g){return [g.id,g.name]}),f.goalId);
   return h+field('Note','note',f.note)+'<button class="primary">Save</button></form>';
 }
@@ -152,7 +190,7 @@ var KINDS={
 };
 function itemForm(){
   var f=form;
-  return '<h2>'+(f.isNew?'Add':'Edit')+'</h2><form id="item" class="card">'+KINDS[f.kind].map(function(k){
+  return '<h2>'+(f.isNew?'Add':'Edit')+'</h2><form id="item" class="sheet">'+KINDS[f.kind].map(function(k){
     var v=f.item[k[1]]===undefined||f.item[k[1]]===0&&k[1]==='dueDay'?'':f.item[k[1]];
     if(k[2]==='bal')return select(k[0],k[1],names(D.balances,'None'),v);
     if(k[2]==='yn')return select(k[0],k[1],['Yes','No'],v);
@@ -161,23 +199,23 @@ function itemForm(){
 }
 
 function itemCard(kind,x,title,sub,pct){
-  return '<div class="card"><div class="row"><div><div>'+esc(title)+'</div><div class="mute">'+esc(sub)+'</div></div><button data-edit="'+kind+':'+esc(x.id)+'">Edit</button></div>'+
+  return '<div class="item"><div class="row"><div class="grow"><div class="name">'+esc(title)+'</div><div class="mute">'+esc(sub)+'</div></div><button data-edit="'+kind+':'+esc(x.id)+'">Edit</button></div>'+
     (pct===undefined?'':'<div class="bar"><i style="width:'+Math.max(0,Math.min(100,pct))+'%"></i></div>')+'</div>';
 }
 function bills(){
-  return '<h2>Recurring items</h2>'+D.recurring.map(function(r){
+  return '<h2>Recurring items</h2><div class="sheet">'+D.recurring.map(function(r){
     var every=r.everyMonths>1?'every '+r.everyMonths+' months':'monthly';
-    var needs=r.everyMonths>1&&!r.firstMonth?' · set first due month':'';
-    return itemCard('recurring',r,r.name,money(r.amount)+' '+every+(r.active==='Yes'?needs:' · OFF')+(r.note?' · '+r.note:''));
-  }).join('')+'<button data-new="recurring">+ Add recurring item</button>';
+    var state=r.active!=='Yes'?'. Switched off':r.everyMonths>1&&!r.firstMonth?'. Set first due month':'';
+    return itemCard('recurring',r,r.name,money(r.amount)+' '+every+state+(r.note?'. '+r.note:''));
+  }).join('')+'</div><button data-new="recurring">Add recurring item</button>';
 }
 function balances(){
   var total=D.balances.reduce(function(a,b){return a+owed(b)},0);
-  return '<h2>Owed: '+money(total)+'</h2>'+D.balances.map(function(b){
-    return itemCard('balances',b,b.name,money(owed(b))+' left of '+money(b.opening)+' · '+b.owner+(b.note?' · '+b.note:''),b.opening?100*(b.opening-owed(b))/b.opening:0);
-  }).join('')+'<button data-new="balances">+ Add balance</button><h2>Savings goals</h2>'+D.goals.map(function(g){
+  return '<h2>Owed<small>'+money(total)+'</small></h2><div class="sheet">'+D.balances.map(function(b){
+    return itemCard('balances',b,b.name,money(owed(b))+' left of '+money(b.opening)+(b.owner&&b.owner!=='Not set'?', '+b.owner:'')+(b.note?'. '+b.note:''),b.opening?100*(b.opening-owed(b))/b.opening:0);
+  }).join('')+'</div><button data-new="balances">Add balance</button><h2>Savings goals</h2><div class="sheet">'+D.goals.map(function(g){
     return itemCard('goals',g,g.name,money(saved(g))+' of '+money(g.target)+(g.byMonth?' by '+label(g.byMonth):''),100*saved(g)/g.target);
-  }).join('')+'<button data-new="goals">+ Add goal</button>';
+  }).join('')+'</div><button data-new="goals">Add goal</button>';
 }
 
 function render(){
