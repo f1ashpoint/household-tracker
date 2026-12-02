@@ -76,6 +76,11 @@
   .months-axis{display:flex;gap:6px;text-align:center;font-size:13px;color:var(--mute)}.months-axis span{flex:1}
   .legend{display:flex;gap:16px;font-size:14px;margin-bottom:10px}
   table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:right;padding:6px 0;border-top:1px solid var(--line);font-weight:400}th{color:var(--mute)}th:first-child,td:first-child{text-align:left}
+  .step{display:flex;gap:6px;margin:4px 2px 12px}.step i{flex:1;height:5px;border-radius:99px;background:var(--tint)}.step i.on{background:var(--ink)}
+  .goals{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.goals button.on{background:var(--ink);color:#fff}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two label{margin-bottom:0}
+  .hint{font-size:13px;color:var(--mute);margin:-6px 0 12px}
+  .when{font:600 clamp(34px,11vw,46px)/1.1 "Fraunces",Georgia,serif;letter-spacing:-.02em;margin:2px 0 6px}
   .wait{padding:24px 4px}
   body[aria-busy] #view{opacity:.65}
   #msg{position:fixed;left:16px;right:16px;bottom:84px;max-width:528px;margin:auto;padding:12px 16px;border-radius:14px;background:var(--ink);color:#fff;display:none}
@@ -223,6 +228,7 @@ function card(kind,x,title,sub,extra,buttons){
 /* ---------- Home ---------- */
 function dueDate(m,r){return r.dueDay?m+'-'+pad(Number(r.dueDay)):''}
 function daysTo(date){return Math.round((new Date(date+'T00:00:00')-new Date(today()+'T00:00:00'))/86400000)}
+function theirs(x){return x.r.paidBy==='Romi'}
 function isEmi(r){var b=r.balanceId&&find1(D.balances,r.balanceId);return !!(b&&loanTerms(b))}
 function whenText(x,m){
   if(!x.rest)return '';
@@ -249,7 +255,7 @@ function snap(color,name,value,note){
   return '<div class="item row snap" style="--c:'+color+'"><div class="dotbar"></div><div class="grow"><div class="name">'+name+'</div><div class="mute">'+esc(note)+'</div></div><div class="money">'+value+'</div></div>';
 }
 function home(){
-  var m=month(), t=totals(m), due=billState(m);
+  var m=month(), t=totals(m), allDue=billState(m), due=allDue.filter(function(x){return !theirs(x)}), romi=allDue.filter(theirs);
   var pending=due.reduce(function(a,x){return a+x.rest},0), free=t.left-pending;
   var emiIds={};D.recurring.forEach(function(r){if(isEmi(r))emiIds[r.id]=1});
   var emiOpen=due.filter(function(x){return emiIds[x.r.id]&&x.rest});
@@ -274,19 +280,19 @@ function home(){
   if(over.length)h+='<div class="alert">Over budget: '+esc(over.map(function(b){return b.name}).join(', '))+'</div>';
   var open=due.filter(function(x){return x.rest}).length;
   var order=due.slice().sort(function(a,b){return (a.rest?0:1)-(b.rest?0:1)||(a.r.dueDay||99)-(b.r.dueDay||99)});
-  h+='<h2>Coming up<small>'+(due.length?(open?open+' of '+due.length+' to pay':'All paid'):'')+'</small></h2>'+sheet(order.map(dueRow(m)),'No bills due this month.');
+  h+='<h2>Coming up<small>'+(due.length?(open?open+' of '+due.length+' to pay':'All paid'):'')+'</small></h2>'+sheet(order.map(dueRow(m)),'No bills due this month.')+(romi.length?'<p class="mute">Romi pays: '+esc(romi.map(function(x){return x.r.name+' '+money(x.r.amount)}).join(', '))+'. Not counted above.</p>':'');
   var cat={};t.tx.forEach(function(x){if(x.type==='Expense'&&!x.goalId)cat[x.category]=(cat[x.category]||0)+x.amount});
   var rows=Object.keys(cat).map(function(k){return [k,cat[k]]}).sort(function(a,b){return b[1]-a[1]}), top=rows.length?rows[0][1]:0, avg=histAverages('Out');
   var usualOf={};Object.keys(HIST_FOR).forEach(function(k){usualOf[k]=avg[HIST_FOR[k]]});
   h+='<h2>Where it went</h2>'+sheet(rows.slice(0,6).map(function(r){
     return '<div class="item"><div class="row"><span class="name">'+esc(r[0])+'</span><span class="money">'+money(r[1])+'</span></div>'+(usualOf[r[0]]?'<div class="mute">usual '+money(usualOf[r[0]])+' a month</div>':'')+'<div class="bar hbar"><i style="width:'+pct(r[1],top)+'%"></i></div></div>';
   }),'No spending logged yet this month.');
-  h+='<h2>Latest entries'+(t.tx.length>5?'<button class="link" data-tab="Entries">See all '+t.tx.length+'</button>':'')+'</h2>'+sheet(newest(t.tx).slice(0,5).map(entryRow),'Nothing logged this month. Tap Add to record income or an expense.');
+  h+='<p><button data-tab="More" data-section="Purchase" style="width:100%">Plan a purchase</button></p><h2>Latest entries'+(t.tx.length>5?'<button class="link" data-tab="Entries">See all '+t.tx.length+'</button>':'')+'</h2>'+sheet(newest(t.tx).slice(0,5).map(entryRow),'Nothing logged this month. Tap Add to record income or an expense.');
   return h;
 }
 function emis(){
   var now=today().slice(0,7), m=now<D.startDate.slice(0,7)?D.startDate.slice(0,7):now;
-  var due=billState(m).filter(function(x){return isEmi(x.r)});
+  var due=billState(m).filter(function(x){return isEmi(x.r)&&!theirs(x)});
   var open=due.filter(function(x){return x.rest}), pending=open.reduce(function(a,x){return a+x.rest},0);
   var all=due.reduce(function(a,x){return a+x.r.amount},0), usual=usualSalary(), share=usual&&all?Math.round(100*all/usual):0;
   var h='<section class="summary"><p class="eyebrow">EMIs to pay in '+label(m)+'</p><strong class="figure'+(pending?'':' ok')+'">'+money(pending)+'</strong>'+
@@ -348,7 +354,7 @@ function entryForm(){
   return h+'</form>';
 }
 var KINDS={
-  recurring:['recurring bill',[['Name','name'],['Amount (₹)','amount','number'],['Every how many months','everyMonths','number'],['Due day (optional)','dueDay','number'],['First due month (if not monthly)','firstMonth','month'],['Reduces balance','balanceId','bal'],['Active','active','yn'],['Note','note']]],
+  recurring:['recurring bill',[['Name','name'],['Amount (₹)','amount','number'],['Every how many months','everyMonths','number'],['Due day (optional)','dueDay','number'],['First due month (if not monthly)','firstMonth','month'],['Reduces balance','balanceId','bal'],['Paid by','paidBy','payer'],['Active','active','yn'],['Note','note']]],
   balances:['balance',[['Name','name'],['Owner','owner'],['Starting balance (₹)','opening','number'],['Note','note']]],
   goals:['savings goal',[['Name','name'],['Target (₹)','target','number'],['Target month','byMonth','month']]],
   budget:['budget',[['Category','name','cat'],['Monthly limit (₹)','target','number']]]
@@ -358,6 +364,7 @@ function itemForm(){
   return '<h2>'+(f.isNew?'Add ':'Edit ')+k[0]+'</h2><form id="item" class="sheet">'+k[1].map(function(x){
     var v=f.item[x[1]]===undefined||f.item[x[1]]===0&&x[1]==='dueDay'?'':f.item[x[1]];
     if(x[2]==='bal')return select(x[0],x[1],names(D.balances,'None'),v);
+    if(x[2]==='payer')return select(x[0],x[1],[['','Me'],['Romi','Romi']],v);
     if(x[2]==='yn')return select(x[0],x[1],['Yes','No'],v);
     if(x[2]==='cat')return select(x[0],x[1],CATS.Expense,v);
     return field(x[0],x[1],v,x[2],x[2]==='number'?'min="0" step="any"'+(x[1]==='dueDay'?' max="31"':' required'):x[1]==='name'?'required':'');
@@ -390,6 +397,113 @@ function reports(){
     '<h2>Left over since '+label(D.startDate.slice(0,7))+'<small>'+money(carried)+'</small></h2>'+history();
 }
 
+/* ---------- Tax and payslips ---------- */
+function taxScreen(){
+  var P=(D.payslips||[]).slice().sort(function(a,b){return a.month.localeCompare(b.month)});
+  if(!P.length)return '<h2>Tax</h2><p class="mute">No payslips in your sheet yet. Send them each month and they will appear here.</p>';
+  var t=function(k){return P.reduce(function(a,x){return a+x[k]},0)}, n=P.length;
+  var credit={};(D.history||[]).forEach(function(r){if(r.flow==='In'&&r.category==='Salary')credit[r.month]=r.amount});
+  var diffs=P.filter(function(x){return credit[x.month]!==undefined&&credit[x.month]!==x.net}).map(function(x){var d=credit[x.month]-x.net;return label(x.month).slice(0,3)+' ('+(d>0?'+':'-')+money(Math.abs(d))+')'});
+  var h='<h2>Pay this year<small>'+label(P[0].month)+' to '+label(P[n-1].month)+'</small></h2><div class="summary"><p class="eyebrow">Gross pay so far</p><strong class="figure">'+money(t('gross'))+'</strong>'+
+    '<p class="sub">'+money(t('net'))+' reached your bank. Income tax deducted: '+money(t('tds'))+'.</p>'+
+    '<div class="two"><div><div class="mute">Provident fund</div><div class="money">'+money(t('pf'))+'</div></div><div><div class="mute">Professional tax</div><div class="money">'+money(t('proftax'))+'</div></div></div></div>'+
+    '<h2>Month by month</h2><div class="sheet item"><table><tr><th>Month</th><th>Gross</th><th>Net</th><th>PF</th></tr>'+
+    P.map(function(x){return '<tr><td>'+label(x.month)+'</td><td>'+money(x.gross)+'</td><td>'+money(x.net)+'</td><td>'+money(x.pf)+'</td></tr>'}).join('')+
+    '<tr><td><b>Total</b></td><td><b>'+money(t('gross'))+'</b></td><td><b>'+money(t('net'))+'</b></td><td><b>'+money(t('pf'))+'</b></td></tr></table></div>'+
+    '<div class="note">If the other months look like these '+n+', a full year is about <b>'+money(Math.round(t('gross')/n*12))+'</b> gross. Pay above the fixed part comes from incentives, which change.</div>';
+  if(diffs.length)h+='<div class="note">The bank credit differs from the payslip net in '+esc(diffs.join(', '))+'. Worth a look if you expected them to match.</div>';
+  h+='<div class="note">No income tax is being deducted from your pay. Whether you need to file depends on your regime and total income, so check the current limits on the Income Tax portal or with a CA. Keep your Form 16, and compare it with your AIS, once the year ends.</div>'+
+    '<button data-export="pay">Download payslip CSV</button>';
+  return h;
+}
+function csvPay(){
+  var cols=['month','gross','net','fixed','variable','pf','proftax','tds','other'];
+  return [cols.join(',')].concat((D.payslips||[]).map(function(r){return cols.map(function(c){return r[c]}).join(',')})).join('\r\n');
+}
+
+/* ---------- Plan a purchase ---------- */
+var GOALS={'Small item':{price:15000,down:100,rate:0,years:0},'Motorcycle':{price:150000,down:20,rate:12,years:3},'Car':{price:800000,down:20,rate:10,years:5},'House':{price:5000000,down:20,rate:9,years:20},'Gold jewellery':{price:100000,down:100,rate:0,years:0},'Custom':{price:100000,down:100,rate:0,years:0}};
+var buy=null;
+function buyInit(){
+  var m=today()<D.startDate?D.startDate.slice(0,7):today().slice(0,7);
+  var emi=D.recurring.filter(function(r){return isEmi(r)&&r.active==='Yes'&&r.paidBy!=='Romi'&&dueIn(r,m)}).reduce(function(a,r){return a+r.amount},0);
+  var pay=(D.payslips||[]).slice(-3), income=usualSalary()||(pay.length?Math.round(pay.reduce(function(a,x){return a+x.net},0)/pay.length):0);
+  var out=histAverages('Out'), skip=['Loan EMI','Investments','Wife','Other and transfers'];
+  var exp=Object.keys(out).reduce(function(a,k){return skip.indexOf(k)<0?a+out[k]:a},0);
+  var have=goals().reduce(function(a,g){return a+Math.max(0,saved(g))},0);
+  return Object.assign({step:1,income:income,expenses:Math.round(exp/100)*100,emis:emi,savings:have,goal:'Motorcycle',target:''},GOALS.Motorcycle);
+}
+function emiFor(principal,rate,years){
+  if(principal<=0||years<=0)return 0;
+  var r=rate/1200, n=years*12;
+  return Math.round(r?principal*r/(1-Math.pow(1+r,-n)):principal/n);
+}
+function buyPlan(b){
+  var from=monthIndex(today()<D.startDate?D.startDate.slice(0,7):today().slice(0,7));
+  var need=Math.round(b.price*b.down/100), loan=b.down<100&&b.years>0, newEmi=loan?emiFor(b.price-need,b.rate,b.years):0;
+  var ends=loans().map(function(l){var p=project(owed(l),loanTerms(l),0);return {emi:loanTerms(l).emi,last:nextEmiMonth(l)+(p?p.months:0)-1,name:l.name}});
+  var emiAt=function(i){return Math.max(0,b.emis-ends.filter(function(e){return e.last<i}).reduce(function(a,e){return a+e.emi},0))};
+  var spare=function(i){return b.income-b.expenses-emiAt(i)};
+  var sav=b.savings, saveAt=sav>=need?0:0, saveK=sav>=need?0:null, okK=null, bothK=null;
+  for(var k=1;k<=120;k++){
+    var i=from+k, s=spare(i);
+    sav=Math.max(0,sav+(s>0?s*0.9:s));
+    if(saveK===null&&sav>=need)saveK=k;
+    var ok=!loan||(b.income>0&&(emiAt(i)+newEmi)/b.income<=0.5&&s-newEmi>=0);
+    if(okK===null&&ok)okK=k;
+    if(bothK===null&&ok&&(saveK!==null&&sav>=need)){bothK=k}
+    if(bothK!==null)break;
+  }
+  if(!loan&&saveK===0)bothK=0;
+  if(bothK===null&&saveK===0&&loan){for(var q=1;q<=120;q++){var iq=from+q;if((emiAt(iq)+newEmi)/b.income<=0.5&&spare(iq)-newEmi>=0){bothK=q;break}}}
+  var now=spare(from), setAside=now>0?Math.floor(now*0.9/100)*100:0;
+  var months=b.target?monthIndex(b.target)-from:0, gap=Math.max(0,need-b.savings);
+  return {need:need,loan:loan,newEmi:newEmi,financed:b.price-need,spareNow:now,setAside:setAside,
+    when:bothK===null?null:monthName(from+bothK),saveWhen:saveK===null?null:monthName(from+Math.max(saveK,0)),saveK:saveK,
+    shareNow:b.income?Math.round(100*(b.emis+newEmi)/b.income):0,shareBefore:b.income?Math.round(100*b.emis/b.income):0,
+    perMonth:months>0?Math.ceil(gap/months/100)*100:null,months:months,gap:gap,ends:ends};
+}
+function bfield(name,key,hint,extra){
+  return '<label>'+name+'<input name="'+key+'" type="number" min="0" step="any" inputmode="decimal" value="'+(buy[key]===''?'':buy[key])+'" '+(extra||'')+'></label>'+(hint?'<p class="hint">'+hint+'</p>':'');
+}
+function purchase(){
+  if(!buy)buy=buyInit();
+  var b=buy, dots='<div class="step" aria-label="Step '+b.step+' of 3">'+[1,2,3].map(function(i){return '<i class="'+(i<=b.step?'on':'')+'"></i>'}).join('')+'</div>';
+  if(b.step===1){
+    return '<h2>Plan a purchase<small>Step 1 of 3</small></h2>'+dots+'<div class="sheet item"><p class="mute" style="margin-top:0">Start with a normal month. These come from your sheet where possible. Change anything that is off.</p>'+
+      bfield('Monthly income (₹)','income','Your usual take-home salary.')+
+      bfield('Monthly spending, without EMIs (₹)','expenses','Bank history average, leaving out EMIs and transfers. Include what you really spend.')+
+      bfield('EMIs each month (₹)','emis','Loan EMIs you pay now.')+
+      bfield('Savings you can use (₹)','savings','Money already set aside for this.')+
+      '<button class="primary" data-buy="2" style="width:100%">Next</button></div>';
+  }
+  if(b.step===2){
+    return '<h2>Plan a purchase<small>Step 2 of 3</small></h2>'+dots+'<div class="sheet item"><p class="mute" style="margin-top:0">What do you want to buy?</p><div class="goals">'+
+      Object.keys(GOALS).map(function(g){return '<button data-goal="'+g+'" class="'+(g===b.goal?'on':'')+'">'+g+'</button>'}).join('')+'</div>'+
+      bfield('Price (₹)','price','An example price for '+esc(b.goal.toLowerCase())+'. Change it to the real one.')+
+      '<div class="two">'+bfield('Pay upfront (%)','down','','max="100"')+bfield('Loan years','years','','max="40"')+'</div>'+
+      bfield('Loan interest (% a year)','rate','Leave upfront at 100% to pay in full. The rate is a guess, so ask the lender.')+
+      '<label>Want it by (optional)<input name="target" type="month" value="'+esc(b.target)+'"></label>'+
+      '<div class="row"><button data-buy="1">Back</button><button class="primary" data-buy="3">See result</button></div></div>';
+  }
+  var r=buyPlan(b), h='<h2>Plan a purchase<small>Step 3 of 3</small></h2>'+dots;
+  h+='<section class="summary"><p class="eyebrow">'+esc(b.goal)+', '+money(b.price)+(r.loan?' with a loan':' paid in full')+'</p>'+
+    (r.when?'<div class="when">'+label(r.when)+'</div><p class="sub">The earliest month it looks comfortable, if income and spending stay as entered.</p>':'<div class="when bad">Not within 10 years</div><p class="sub">At these numbers there is not enough spare each month. Try a lower price or a bigger upfront share.</p>')+'</section>';
+  var rows=[['Needed upfront',money(r.need)],['Spare each month now',money(r.spareNow)],['Safe to set aside now',money(r.setAside)+' a month']];
+  if(r.loan)rows.splice(1,0,['Loan amount',money(r.financed)],['New EMI',money(r.newEmi)+' for '+b.years+' years']);
+  rows.push(['EMIs as a share of income',r.shareBefore+'% now'+(r.loan?', '+r.shareNow+'% with this loan':'')]);
+  h+='<div class="sheet item"><table>'+rows.map(function(x){return '<tr><td>'+x[0]+'</td><td>'+x[1]+'</td></tr>'}).join('')+'</table></div>';
+  if(r.need>b.savings)h+='<div class="note">'+(r.saveWhen?'Using your spare money each month, you could have the '+money(r.need)+' upfront by <b>'+label(r.saveWhen)+'</b>.':'You would not reach the '+money(r.need)+' upfront within 10 years.')+'</div>';
+  else h+='<div class="note">You already have the upfront amount saved.</div>';
+  if(b.target){
+    h+='<div class="note">'+(r.months<=0?'Pick a month in the future to see what to set aside.':'To have '+money(r.need)+' by '+label(b.target)+', set aside <b>'+money(r.perMonth)+'</b> a month. '+(r.perMonth<=r.setAside?'That fits what you can spare.':'That is '+money(r.perMonth-r.setAside)+' more than you can spare now.'))+'</div>';
+  }
+  if(r.loan&&r.shareNow>50)h+='<div class="alert">With this loan your EMIs would take '+r.shareNow+'% of your income. Lenders usually want this at about 50% or less.'+(r.ends.length?' Your current loans end: '+esc(r.ends.map(function(e){return e.name.replace(/ loan$/i,'')+' '+label(monthName(e.last))}).join(', '))+'.':'')+'</div>';
+  h+='<div class="note">Estimates. Income and spending are assumed to stay the same, and 10% of your spare money is kept as a buffer. Ask the lender for the real rate and charges.</div>'+
+    '<div class="row"><button data-buy="2">Change answers</button><button data-buy="restart">Start over</button></div>';
+  return h;
+}
+
 /* ---------- Plan ---------- */
 function forecast(){
   var base=D.tx.filter(function(t){return t.type==='Income'&&(t.category==='My salary'||t.category==="Wife's salary")});
@@ -398,7 +512,7 @@ function forecast(){
   var income=sum(base.filter(function(t){return t.date.slice(0,7)===last}));
   var from=monthIndex(today()<D.startDate?D.startDate.slice(0,7):today().slice(0,7)), rows='';
   for(var i=from+1;i<=from+6;i++){
-    var m=monthName(i), due=D.recurring.filter(function(r){return dueIn(r,m)}).reduce(function(a,r){return a+r.amount},0);
+    var m=monthName(i), due=D.recurring.filter(function(r){return dueIn(r,m)&&r.paidBy!=='Romi'}).reduce(function(a,r){return a+r.amount},0);
     rows+='<tr><td>'+label(m)+'</td><td>'+money(due)+'</td><td'+(income<due?' class="bad"':'')+'>'+money(income-due)+'</td></tr>';
   }
   return '<h2>Next 6 months</h2><div class="sheet item"><p class="mute" style="margin-top:0">Assumes the '+money(income)+' salary logged in '+label(last)+'. Other spending and savings are not taken off.</p><table><tr><th>Month</th><th>Bills</th><th>Remaining</th></tr>'+rows+'</table></div>';
@@ -464,7 +578,7 @@ function plan(){
     h+=forecast()+'<h2>Recurring bills</h2>'+sheet(D.recurring.map(function(r){
       var every=r.everyMonths>1?'every '+r.everyMonths+' months':'monthly';
       var state=r.active!=='Yes'?'. Switched off':r.everyMonths>1&&!r.firstMonth?'. Set first due month':'';
-      return card('recurring',r,r.name,money(r.amount)+' '+every+state+(r.note?'. '+r.note:''));
+      return card('recurring',r,r.name,money(r.amount)+' '+every+(r.paidBy==='Romi'?', Romi pays':'')+state+(r.note?'. '+r.note:''));
     }),'No recurring bills yet.')+'<button data-new="recurring">Add recurring bill</button>';
   }
   if(section==='Budgets'){
@@ -497,12 +611,12 @@ function plan(){
 }
 
 /* ---------- screen and events ---------- */
-function moreChips(){return '<div class="chips">'+['Reports','Bills','Budgets','Balances','Goals'].map(function(s){return '<button data-section="'+s+'" class="'+(s===section?'on':'')+'">'+s+'</button>'}).join('')+'</div>'}
+function moreChips(){return '<div class="chips">'+['Reports','Purchase','Tax','Bills','Budgets','Balances','Goals'].map(function(s){return '<button data-section="'+s+'" class="'+(s===section?'on':'')+'">'+s+'</button>'}).join('')+'</div>'}
 function render(){
   if(!D)return;
   var editing=form&&form.kind, more=tab==='More';
   $('months').hidden=!(!form&&(tab==='Home'||tab==='Entries'||(more&&(section==='Reports'||section==='Budgets'))));
-  $('view').innerHTML=editing?itemForm():tab==='Add'?entryForm():tab==='Entries'?entries():tab==='EMIs'?emis():more?moreChips()+(section==='Reports'?reports():plan()):home();
+  $('view').innerHTML=editing?itemForm():tab==='Add'?entryForm():tab==='Entries'?entries():tab==='EMIs'?emis():more?moreChips()+(section==='Reports'?reports():section==='Purchase'?purchase():section==='Tax'?taxScreen():plan()):home();
   $('nav').innerHTML=[['Home','Home'],['EMIs','EMIs'],['Add','Add'],['Entries','Activity'],['More','More']].map(function(t){return '<button data-tab="'+t[0]+'" class="'+(t[0]===tab?'on':'')+(t[0]==='Add'?' add':'')+'"'+(t[0]===tab?' aria-current="page"':'')+'>'+t[1]+'</button>'}).join('');
 }
 function go(t){tab=t;render();scrollTo(0,0)}
@@ -535,9 +649,11 @@ document.addEventListener('click',function(e){
   if(b.id==='refresh'){if(D)call('getData',[],function(){say('Reloaded from your sheet')});else location.reload();return}
   if(!D)return;
   var d=b.dataset, x;
-  if(d.tab){form=null;go(d.tab)}
+  if(d.tab){form=null;if(d.section)section=d.section;go(d.tab)}
   else if(d.step){var s=$('month');s.selectedIndex=Math.max(0,Math.min(s.options.length-1,s.selectedIndex+Number(d.step)));render()}
   else if(d.section){section=d.section;render()}
+  else if(d.buy){if(d.buy==='restart')buy=null;else buy.step=Number(d.buy);render();scrollTo(0,0)}
+  else if(d.goal){var gp=GOALS[d.goal];Object.assign(buy,gp,{goal:d.goal});render()}
   else if(d.span){histSpan=d.span;var y=scrollY;render();scrollTo(0,y)}
   else if(d.cancel){form=null;render()}
   else if(d.again){saveEntry(true)}
@@ -559,11 +675,15 @@ document.addEventListener('click',function(e){
   else if(d.drop){if(confirm('Remove this budget?'))call('saveItem',['goals',Object.assign(form.item,{byMonth:'off'})],function(){form=null;say('Budget removed')})}
   else if(d['export']){
     var a=document.createElement('a');
-    a.href=URL.createObjectURL(new Blob(['﻿'+csv()],{type:'text/csv'}));a.download='household-entries.csv';
+    a.href=URL.createObjectURL(new Blob(['﻿'+(d['export']==='pay'?csvPay():csv())],{type:'text/csv'}));a.download=d['export']==='pay'?'payslips.csv':'household-entries.csv';
     document.body.appendChild(a);a.click();a.remove();
   }
 });
 document.addEventListener('input',function(e){if(e.target.id==='extra'){extraPay=Math.max(0,Number(e.target.value)||0);$('loanresults').innerHTML=loanResults()}});
+document.addEventListener('input',function(e){
+  var el=e.target;if(!buy||!el.name||!el.closest('#view')||tab!=='More'||section!=='Purchase')return;
+  buy[el.name]=el.type==='number'?(el.value===''?0:Number(el.value)):el.value;
+});
 document.addEventListener('input',function(e){if(e.target.id==='q'){find.q=e.target.value;$('results').innerHTML=results()}});
 document.addEventListener('change',function(e){
   var id=e.target.id;
